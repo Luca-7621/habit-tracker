@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>习惯打卡</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--blue:#3B82F6;--red:#EF4444;--grey:#9CA3AF;--grey-light:#E5E7EB;--grey-bg:#F3F4F6;--bg:#F1F5F9;--card-bg:#fff;--text:#1F2937;--text-secondary:#6B7280;--radius:12px}
+html{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:16px;color:var(--text);background:var(--bg);-webkit-text-size-adjust:100%}
+body{min-height:100vh;padding-bottom:env(safe-area-inset-bottom)}
+.container{max-width:480px;margin:0 auto;padding:16px 16px 24px}
+/* header */
+header{text-align:center;padding:20px 0 16px}
+header h1{font-size:22px;font-weight:700;margin-bottom:4px}
+.date{font-size:14px;color:var(--text-secondary);margin-bottom:12px}
+.progress-wrap{display:flex;align-items:center;justify-content:center;gap:12px}
+.progress-ring{position:relative;width:56px;height:56px}
+.progress-ring svg{transform:rotate(-90deg)}
+.progress-ring .bg{fill:none;stroke:var(--grey-light);stroke-width:4}
+.progress-ring .fg{fill:none;stroke:var(--blue);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
+.progress-ring .center{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--text)}
+.progress-text{font-size:14px;color:var(--text-secondary)}
+.progress-text strong{color:var(--text);font-weight:700}
+/* habit list */
+#habit-list{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.habit-card{display:flex;align-items:center;gap:12px;background:var(--card-bg);border-radius:var(--radius);padding:12px 14px;box-shadow:0 1px 3px rgba(0,0,0,.06);border-left:4px solid var(--red);transition:all .25s ease;min-height:52px;-webkit-tap-highlight-color:transparent;cursor:pointer;user-select:none}
+.habit-card.completed{border-left-color:var(--blue);background:var(--grey-bg);opacity:.85}
+.habit-card .check{flex-shrink:0;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;transition:all .25s ease;border:2.5px solid var(--red);color:transparent;flex-shrink:0}
+.habit-card.completed .check{border-color:var(--blue);background:var(--blue);color:#fff}
+.habit-card .name{flex:1;font-size:15px;font-weight:500;transition:color .25s ease;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.habit-card.completed .name{color:var(--grey);text-decoration:line-through}
+.habit-card .meta{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.habit-card .count{font-size:12px;color:var(--text-secondary);white-space:nowrap}
+.habit-card.completed .count{color:var(--grey)}
+.habit-card .delete-btn{width:28px;height:28px;border:none;background:transparent;border-radius:6px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--grey);font-size:18px;transition:color .15s;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.habit-card .delete-btn:active{color:var(--red);background:rgba(239,68,68,.1)}
+/* empty state */
+.empty-state{text-align:center;padding:40px 20px;color:var(--text-secondary);font-size:14px;line-height:1.6}
+/* 30-day calendar */
+.calendar-section{margin-top:24px}
+.calendar-section h2{font-size:15px;font-weight:600;margin-bottom:10px;color:var(--text)}
+.calendar-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:4px;scrollbar-width:thin}
+.calendar-wrap::-webkit-scrollbar{height:4px}
+.calendar-wrap::-webkit-scrollbar-thumb{background:var(--grey-light);border-radius:4px}
+#calendar-grid{display:grid;grid-template-columns:70px repeat(30,22px);gap:2px;min-width:730px}
+.cal-label{padding:4px 6px 4px 0;font-size:12px;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:flex;align-items:center;height:16px}
+.cal-date{font-size:8px;color:var(--text-secondary);text-align:center;display:flex;align-items:center;justify-content:center;height:14px}
+.cal-date-today{color:var(--blue);font-weight:600}.cal-dot{width:10px;height:10px;border-radius:50%;background:var(--grey-light);margin:2px;flex-shrink:0;transition:background .2s}
+.cal-dot.filled{background:var(--blue)}
+.cal-dot.today{box-shadow:0 0 0 2px var(--blue)}
+.calendar-empty{text-align:center;padding:20px;color:var(--text-secondary);font-size:13px}
+/* add habit */
+.add-habit{display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--grey-light)}
+.add-habit input{flex:1;height:44px;border:1.5px solid var(--grey-light);border-radius:10px;padding:0 14px;font-size:15px;outline:none;transition:border-color .2s;background:var(--card-bg);min-width:0}
+.add-habit input:focus{border-color:var(--blue)}
+.add-habit input::placeholder{color:var(--grey)}
+.add-habit button{width:44px;height:44px;border:none;background:var(--blue);color:#fff;border-radius:10px;font-size:22px;cursor:pointer;transition:opacity .15s;display:flex;align-items:center;justify-content:center;flex-shrink:0;-webkit-tap-highlight-color:transparent}
+.add-habit button:active{opacity:.8}
+/* toast */
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.78);color:#fff;font-size:13px;padding:8px 18px;border-radius:8px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:100}
+.toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>习惯打卡</h1>
+    <div class="date" id="date-display"></div>
+    <div class="progress-wrap">
+      <div class="progress-ring">
+        <svg width="56" height="56" viewBox="0 0 56 56">
+          <circle class="bg" cx="28" cy="28" r="24"/>
+          <circle class="fg" id="progress-fg" cx="28" cy="28" r="24" stroke-dasharray="150.8" stroke-dashoffset="150.8"/>
+        </svg>
+        <div class="center" id="progress-pct">0%</div>
+      </div>
+      <div class="progress-text" id="progress-text">0 / 0 项已完成</div>
+    </div>
+  </header>
+  <main id="habit-list"></main>
+  <section class="calendar-section">
+    <h2>近30天打卡</h2>
+    <div class="calendar-wrap" id="calendar-wrap">
+      <div id="calendar-grid"></div>
+    </div>
+  </section>
+  <div class="add-habit">
+    <input type="text" id="habit-input" placeholder="添加新习惯..." maxlength="30" autocomplete="off">
+    <button id="add-btn">+</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const API={habits:'/api/habits',completions:'/api/completions'};
+let habits=[];
+function getDateStr(d){return d.toLocaleDateString('en-CA')}
+function fmtDate(d){const opts={year:'numeric',month:'long',day:'numeric',weekday:'short'};return d.toLocaleDateString('zh-CN',opts)}
+function getDates(n){const arr=[];const t=new Date();for(let i=n-1;i>=0;i--){const d=new Date(t);d.setDate(d.getDate()-i);arr.push(d)}return arr}
+const DASH=150.8;
+function updateProgress(){
+  const total=habits.length;const done=habits.filter(h=>h.completed_today).length;
+  const pct=total>0?Math.round(done/total*100):0;
+  const offset=DASH-(DASH*pct/100);
+  document.getElementById('progress-fg').setAttribute('stroke-dashoffset',offset);
+  document.getElementById('progress-pct').textContent=pct+'%';
+  document.getElementById('progress-text').innerHTML=`<strong>${done}</strong> / ${total} 项已完成`;
+}
+function renderHabits(){
+  const el=document.getElementById('habit-list');
+  if(!habits.length){el.innerHTML='<div class="empty-state">还没有习惯<br>在下方输入框添加吧</div>';updateProgress();return}
+  el.innerHTML=habits.map(h=>`
+    <div class="habit-card${h.completed_today?' completed':''}" data-id="${h.id}">
+      <div class="check">${h.completed_today?'✓':''}</div>
+      <div class="name">${escHtml(h.name)}</div>
+      <div class="meta">
+        <span class="count">累计${h.total_count}次</span>
+        <button class="delete-btn" data-action="delete" data-id="${h.id}">✕</button>
+      </div>
+    </div>
+  `).join('');
+  updateProgress();
+}
+function escHtml(s){const d=document.createElement('div');d.textContent=s;return d.innerHTML}
+async function loadHabits(){
+  try{const r=await fetch(API.habits);habits=await r.json();renderHabits();renderCalendar()}catch(e){showToast('加载失败')}
+}
+async function toggleHabit(id){
+  try{
+    const r=await fetch(`/api/habits/${id}/toggle`,{method:'POST'});
+    const data=await r.json();
+    const h=habits.find(h=>h.id===id);
+    if(h){h.completed_today=data.completed?1:0;h.total_count+=data.completed?1:-1;renderHabits();renderCalendar()}
+  }catch(e){showToast('操作失败')}
+}
+async function addHabit(){
+  const input=document.getElementById('habit-input');const name=input.value.trim();
+  if(!name){showToast('请输入习惯名称');return}
+  try{
+    const r=await fetch(API.habits,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+    if(!r.ok){const e=await r.json();showToast(e.error||'添加失败');return}
+    const h=await r.json();habits.push(h);renderHabits();renderCalendar();input.value=''
+  }catch(e){showToast('添加失败')}
+}
+async function deleteHabit(id){
+  try{
+    await fetch(`/api/habits/${id}`,{method:'DELETE'});
+    habits=habits.filter(h=>h.id!==id);renderHabits();renderCalendar()
+  }catch(e){showToast('删除失败')}
+}
+function renderCalendar(){
+  const el=document.getElementById('calendar-grid');
+  if(!habits.length){el.innerHTML='<div class="calendar-empty">添加习惯后可见打卡日历</div>';return}
+  const dates=getDates(30);const todayStr=getDateStr(new Date());
+  let html='<div class="cal-label" style="font-size:10px;font-weight:600;color:var(--text)">日期</div>';
+  dates.forEach(d=>{
+    const s=getDateStr(d);const isToday=s===todayStr;
+    html+=`<div class="cal-date${isToday?' cal-date-today':''}">${d.getDate()}</div>`
+  });
+  habits.forEach(h=>{
+    html+=`<div class="cal-label" title="${escHtml(h.name)}">${escHtml(h.name)}</div>`;
+    dates.forEach(d=>{
+      const s=getDateStr(d);const isToday=s===todayStr;
+      html+=`<div class="cal-dot" data-habit="${h.id}" data-date="${s}"></div>`
+    })
+  });
+  el.innerHTML=html;
+  try{
+    const r=await fetch(API.completions+'?days=30');const data=await r.json();
+    const calMap={};data.forEach(c=>{calMap[c.habit_id+':'+c.date]=true});
+    document.querySelectorAll('.cal-dot').forEach(dot=>{
+      const key=dot.dataset.habit+':'+dot.dataset.date;
+      dot.classList.toggle('filled',!!calMap[key]);
+      dot.classList.toggle('today',dot.dataset.date===getDateStr(new Date()))
+    })
+  }catch(e){}
+}
+function showToast(msg){
+  const el=document.getElementById('toast');el.textContent=msg;el.classList.add('show');
+  clearTimeout(el._t);el._t=setTimeout(()=>el.classList.remove('show'),1800)
+}
+document.addEventListener('click',e=>{
+  const del=e.target.closest('[data-action="delete"]');
+  if(del){e.stopPropagation();const id=Number(del.dataset.id);deleteHabit(id);return}
+  const card=e.target.closest('.habit-card');
+  if(card){const id=Number(card.dataset.id);toggleHabit(id)}
+});
+document.getElementById('habit-input').addEventListener('keydown',e=>{if(e.key==='Enter')addHabit()});
+document.getElementById('add-btn').addEventListener('click',addHabit);
+document.getElementById('date-display').textContent=fmtDate(new Date());
+loadHabits();
+</script>
+</body>
+</html>
